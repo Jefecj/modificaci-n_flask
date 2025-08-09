@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alumnos</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Alumnos</h1>
+
+    <section class="card">
+      <h2 id="form-title">Agregar alumno</h2>
+      <form id="alumno-form">
+        <input type="hidden" id="id" />
+
+        <div class="field">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" required />
+        </div>
+
+        <div class="field">
+          <label for="apellido">Apellido</label>
+          <input id="apellido" name="apellido" required />
+        </div>
+
+        <div class="field">
+          <label for="edad">Edad</label>
+          <input id="edad" name="edad" type="number" min="0" required />
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Guardar</button>
+          <button type="button" id="cancelar" class="btn ghost" hidden>Cancelar</button>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <h2>Listado</h2>
+      <div class="table-wrap">
+        <table id="tabla">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Apellido</th>
+              <th>Edad</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:5000/alumnos";
+    const form = document.getElementById("alumno-form");
+    const cancelarBtn = document.getElementById("cancelar");
+    const tablaBody = document.querySelector("#tabla tbody");
+    const formTitle = document.getElementById("form-title");
+
+    let editando = false;
+
+    // Cargar alumnos
+    async function cargarAlumnos() {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      tablaBody.innerHTML = "";
+      data.forEach(a => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${a.id}</td>
+          <td>${a.nombre}</td>
+          <td>${a.apellido}</td>
+          <td>${a.edad}</td>
+          <td class="actions-cell">
+            <div class="row-actions">
+              <button class="btn ghost" data-editar="${a.id}">Editar</button>
+              <button class="danger" data-eliminar="${a.id}">Eliminar</button>
+            </div>
+          </td>
+        `;
+        tablaBody.appendChild(tr);
+      });
+    }
+
+    // Guardar o editar alumno
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const alumno = {
+        nombre: form.nombre.value,
+        apellido: form.apellido.value,
+        edad: parseInt(form.edad.value)
+      };
+
+      if (editando) {
+        await fetch(`${API_URL}/${form.id.value}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(alumno)
+        });
+        editando = false;
+        formTitle.textContent = "Agregar alumno";
+        cancelarBtn.hidden = true;
+      } else {
+        await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(alumno)
+        });
+      }
+
+      form.reset();
+      cargarAlumnos();
+    });
+
+    // Editar o eliminar
+    tablaBody.addEventListener("click", async (e) => {
+      if (e.target.dataset.editar) {
+        const id = e.target.dataset.editar;
+        const res = await fetch(`${API_URL}/${id}`);
+        const alumno = await res.json();
+        form.id.value = alumno.id;
+        form.nombre.value = alumno.nombre;
+        form.apellido.value = alumno.apellido;
+        form.edad.value = alumno.edad;
+        editando = true;
+        formTitle.textContent = "Editar alumno";
+        cancelarBtn.hidden = false;
+      }
+
+      if (e.target.dataset.eliminar) {
+        const id = e.target.dataset.eliminar;
+        if (confirm("¿Eliminar alumno?")) {
+          await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+          cargarAlumnos();
+        }
+      }
+    });
+
+    // Cancelar edición
+    cancelarBtn.addEventListener("click", () => {
+      editando = false;
+      form.reset();
+      formTitle.textContent = "Agregar alumno";
+      cancelarBtn.hidden = true;
+    });
+
+    // Cargar al iniciar
+    cargarAlumnos();
+  </script>
+</body>
+</html>
